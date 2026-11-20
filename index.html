@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Game Sorter &amp; Searcher</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="wrap">
+  <h1>Game Sorter &amp; Searcher</h1>
+  <p class="sub">10.000 data game disimpan dalam array JavaScript (tanpa database dan tanpa server). Sorting dan searching dijalankan langsung di browser.</p>
+  <div class="status" id="status">Memuat…</div>
+
+  <div class="dataset-tabs" id="datasetTabs" role="group" aria-label="Pilih ukuran data">
+    <button type="button" data-size="100" aria-pressed="false"><strong>Data Kecil</strong><span>100 game</span></button>
+    <button type="button" data-size="1000" aria-pressed="false"><strong>Data Medium</strong><span>1.000 game</span></button>
+    <button type="button" data-size="10000" aria-pressed="true"><strong>Data Besar</strong><span>10.000 game</span></button>
+  </div>
+  <div class="grid">
+    <div class="card">
+      <h2>Sorting</h2>
+      <label for="sAlgo">Algoritma</label>
+      <select id="sAlgo">
+        <option value="bubble">Bubble Sort</option>
+        <option value="selection">Selection Sort</option>
+        <option value="insertion">Insertion Sort</option>
+      </select>
+      <div class="row">
+        <div><label for="sField">Urutkan berdasarkan</label>
+          <select id="sField">
+            <option value="name">Nama Game</option>
+            <option value="genre">Genre</option>
+            <option value="platform">Platform</option>
+            <option value="year">Tahun Rilis</option>
+            <option value="no">No (urutan awal)</option>
+          </select></div>
+        <div><label for="sOrder">Arah</label>
+          <select id="sOrder"><option value="asc">Naik (A–Z / kecil–besar)</option><option value="desc">Turun (Z–A / besar–kecil)</option></select></div>
+      </div>
+      <div class="btns">
+        <button class="primary" id="btnSort">Urutkan</button>
+        <button id="btnReset">Reset ke urutan acak</button>
+      </div>
+      <div class="result" id="sortResult"></div>
+    </div>
+
+    <div class="card">
+      <h2>Pencarian</h2>
+      <label for="qAlgo">Algoritma</label>
+      <select id="qAlgo">
+        <option value="linear">Linear Search</option>
+        <option value="binary">Binary Search (data harus terurut)</option>
+      </select>
+      <div class="row">
+        <div><label for="qField">Cari di kolom</label>
+          <select id="qField">
+            <option value="name">Nama Game</option>
+            <option value="genre">Genre</option>
+            <option value="platform">Platform</option>
+            <option value="year">Tahun Rilis</option>
+            <option value="no">No</option>
+          </select></div>
+        <div><label for="qText">Kata kunci (sama persis)</label>
+          <input id="qText" placeholder="mis. Dark Kingdom"></div>
+      </div>
+      <div class="btns">
+        <button class="primary" id="btnSearch">Cari</button>
+        <button id="btnSample">Isi contoh dari data</button>
+      </div>
+      <div class="result" id="searchResult"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2 id="tableTitle">Data (array saat ini)</h2>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>Posisi</th><th>No asal</th><th>Nama Game</th><th>Genre</th><th>Platform</th><th>Tahun</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+    <div class="pager" id="pager">
+      <button id="first">« Awal</button>
+      <button id="prev">‹ Sebelumnya</button>
+      <span id="pageInfo"></span>
+      <button id="next">Berikutnya ›</button>
+      <button id="last">Akhir »</button>
+      <select id="size"><option>50</option><option selected>100</option><option>250</option><option>500</option></select>
+      <span class="note">baris per halaman</span>
+    </div>
+  </div>
+</div>
+
+<script src="js/data.js"></script>
+<script src="js/algorithms.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

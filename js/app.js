@@ -1,0 +1,158 @@
+/* Logika aplikasi (pengganti GameApp.java): state array + tampilan. Semua berjalan di browser. */
+const $ = id => document.getElementById(id);
+const LABEL = { name: 'Nama Game', genre: 'Genre', platform: 'Platform', year: 'Tahun Rilis', no: 'No' };
+const ALGO = { bubble: 'Bubble Sort', selection: 'Selection Sort', insertion: 'Insertion Sort', linear: 'Linear Search', binary: 'Binary Search' };
+
+// ---------- Memuat data ke array ----------
+const original = GAMES_RAW.map(r => ({
+  no: r[0], name: r[1], genre: r[2], platform: r[3], year: r[4],
+  nameKey: r[1].toLowerCase(), genreKey: r[2].toLowerCase(), platformKey: r[3].toLowerCase()
+}));
+
+let data = original.slice(); // array yang sedang dipakai (bisa terurut)
+let sortedField = null;      // kolom tempat array terurut (null = belum terurut)
+let sortedAsc = true;
+let page = 1, pages = 1, searchItems = null, activeDataset = 10000;
+
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const num = n => Number(n).toLocaleString('id-ID');
+const ms = (n, d) => n.toFixed(d).replace('.', ',');
+const nextFrame = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 0))); // beri browser waktu menggambar
+
+class BadRequest extends Error {}
+
+function showStatus() {
+  $('status').textContent = sortedField
+    ? `${num(data.length)} data · terurut berdasarkan ${LABEL[sortedField]} (${sortedAsc ? 'naik' : 'turun'})`
+    : `${num(data.length)} data · belum terurut (urutan acak dari file)`;
+}
+
+function resetTitleAndPager() {
+  searchItems = null; page = 1;
+  $('tableTitle').textContent = 'Data (array saat ini)';
+  $('pager').hidden = false;
+}
+
+// ---------- Tabel + paging ----------
+function showRows(items) {
+  $('rows').innerHTML = items.length ? items.map(it =>
+    `<tr><td>${num(it.pos)}</td><td>${it.g.no}</td><td>${esc(it.g.name)}</td><td>${esc(it.g.genre)}</td><td>${esc(it.g.platform)}</td><td>${it.g.year}</td></tr>`
+  ).join('') : '<tr><td colspan="6">Tidak ada data yang cocok.</td></tr>';
+}
+
+function loadPage() {
+  const size = Number($('size').value);
+  const src = searchItems; // hasil pencarian, atau null = seluruh array
+  const total = src ? src.length : data.length;
+  pages = Math.max(1, Math.ceil(total / size));
+  page = Math.max(1, Math.min(page, pages));
+  const from = (page - 1) * size, to = Math.min(total, from + size);
+  const items = [];
+  for (let i = from; i < to; i++) items.push(src ? src[i] : { pos: i + 1, g: data[i] });
+  showRows(items);
+  $('pageInfo').textContent = `Halaman ${num(page)} dari ${num(pages)}`;
+  $('first').disabled = $('prev').disabled = page <= 1;
+  $('next').disabled = $('last').disabled = page >= pages;
+}
+
+// ---------- Ukuran data ----------
+$('datasetTabs').onclick = e => {
+  const button = e.target.closest('button[data-size]');
+  if (!button || Number(button.dataset.size) === activeDataset) return;
+  const size = Number(button.dataset.size);
+  data = original.slice(0, size);
+  sortedField = null; sortedAsc = true;
+  activeDataset = size;
+  $('datasetTabs').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b === button)));
+  resetTitleAndPager();
+  $('sortResult').textContent = '';
+  $('searchResult').textContent = '';
+  showStatus(); loadPage();
+};
+
+// ---------- Sorting ----------
+$('btnSort').onclick = async () => {
+  const btns = [$('btnSort'), $('btnReset')];
+  btns.forEach(b => b.disabled = true);
+  $('sortResult').textContent = 'Memproses…';
+  await nextFrame();
+  try {
+    const algo = $('sAlgo').value, field = $('sField').value, asc = $('sOrder').value !== 'desc';
+    const fn = { bubble: bubbleSort, selection: selectionSort, insertion: insertionSort }[algo];
+    if (!fn) throw new BadRequest('Algoritma sorting tidak dikenal: ' + algo);
+    const st = fn(data, field, asc);
+    sortedField = field; sortedAsc = asc;
+    $('sortResult').innerHTML =
+      `<span class="ok">${ALGO[algo]} selesai</span> — ${num(data.length)} data, kolom ${LABEL[field]} (${asc ? 'naik' : 'turun'})` +
+      `<div class="stats"><span class="chip">Waktu: ${ms(st.timeMs, 2)} ms</span><span class="chip">Perbandingan: ${num(st.comparisons)}</span><span class="chip">Pertukaran/pergeseran: ${num(st.swaps)}</span></div>`;
+    resetTitleAndPager();
+    showStatus(); loadPage();
+  } catch (e) { $('sortResult').innerHTML = `<span class="err">${esc(e.message)}</span>`; }
+  btns.forEach(b => b.disabled = false);
+};
+
+$('btnReset').onclick = () => {
+  data = original.slice(0, data.length);
+  sortedField = null; sortedAsc = true;
+  showStatus();
+  $('sortResult').textContent = 'Array dikembalikan ke urutan awal dari file.';
+  resetTitleAndPager(); loadPage();
+};
+
+// ---------- Pencarian ----------
+$('btnSearch').onclick = async () => {
+  const algo = $('qAlgo').value, field = $('qField').value, raw = $('qText').value.trim();
+  try {
+    if (!raw) throw new BadRequest('Kata kunci pencarian tidak boleh kosong.');
+    let qNum = 0;
+    if (field === 'year' || field === 'no') {
+      if (!/^-?\d+$/.test(raw)) throw new BadRequest('Kolom ini berisi angka, jadi kata kunci harus angka.');
+      qNum = parseInt(raw, 10);
+    }
+    const q = raw.toLowerCase();
+    $('searchResult').textContent = 'Mencari…';
+    await nextFrame();
+    let r;
+    if (algo === 'linear') r = linearSearch(data, field, q, qNum);
+    else if (algo === 'binary') {
+      if (field !== sortedField) {
+        throw new BadRequest('Binary Search butuh data yang sudah terurut pada kolom yang sama. ' +
+          'Urutkan dulu berdasarkan kolom ini memakai salah satu algoritma sorting.');
+      }
+      r = binarySearch(data, field, q, qNum, sortedAsc);
+    } else throw new BadRequest('Algoritma pencarian tidak dikenal: ' + algo);
+
+    searchItems = r.indexes.map(i => ({ pos: i + 1, g: data[i] }));
+    $('tableTitle').textContent = 'Hasil pencarian';
+    $('pager').hidden = false;
+    page = 1;
+    loadPage();
+    let html = r.total > 0
+      ? `<span class="ok">Ditemukan ${num(r.total)} data</span> dengan ${ALGO[algo]}`
+      : `<span class="err">Tidak ditemukan</span> dengan ${ALGO[algo]}`;
+    html += `<div class="stats"><span class="chip">Waktu: ${ms(r.timeMs, 3)} ms</span><span class="chip">Perbandingan: ${num(r.comparisons)}</span></div>`;
+    html += '<div class="btns"><button id="showAllRows">Kembali ke seluruh data</button></div>';
+    $('searchResult').innerHTML = html;
+  } catch (e) { $('searchResult').innerHTML = `<span class="err">${esc(e.message)}</span>`; }
+};
+
+$('searchResult').onclick = e => {
+  if (e.target.id !== 'showAllRows') return;
+  resetTitleAndPager(); loadPage();
+};
+
+$('btnSample').onclick = () => {
+  const g = data[Math.floor(Math.random() * data.length)];
+  $('qText').value = String(g[$('qField').value]);
+};
+$('qText').addEventListener('keydown', e => { if (e.key === 'Enter') $('btnSearch').click(); });
+
+// ---------- Navigasi halaman ----------
+$('first').onclick = () => { page = 1; loadPage(); };
+$('prev').onclick = () => { page--; loadPage(); };
+$('next').onclick = () => { page++; loadPage(); };
+$('last').onclick = () => { page = pages; loadPage(); };
+$('size').onchange = () => { page = 1; loadPage(); };
+
+showStatus();
+loadPage();
