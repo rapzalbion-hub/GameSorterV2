@@ -6,6 +6,16 @@ const ALGO = {
   merge: 'Merge Sort', quick: 'Quick Sort',
   linear: 'Linear Search', binary: 'Binary Search', jump: 'Jump Search'
 };
+const COMPLEXITY = {
+  bubble:    { best: 'Ω(<i>n</i>)',                  avg: 'Θ(<i>n</i><sup>2</sup>)',   worst: 'O(<i>n</i><sup>2</sup>)' },
+  selection: { best: 'Ω(<i>n</i><sup>2</sup>)',      avg: 'Θ(<i>n</i><sup>2</sup>)',   worst: 'O(<i>n</i><sup>2</sup>)' },
+  insertion: { best: 'Ω(<i>n</i>)',                  avg: 'Θ(<i>n</i><sup>2</sup>)',   worst: 'O(<i>n</i><sup>2</sup>)' },
+  merge:     { best: 'Ω(<i>n</i> log <i>n</i>)',     avg: 'Θ(<i>n</i> log <i>n</i>)',  worst: 'O(<i>n</i> log <i>n</i>)' },
+  quick:     { best: 'Ω(<i>n</i> log <i>n</i>)',     avg: 'Θ(<i>n</i> log <i>n</i>)',  worst: 'O(<i>n</i><sup>2</sup>)' },
+  linear:    { best: 'Ω(1)',                         avg: 'Θ(<i>n</i>)',               worst: 'O(<i>n</i>)' },
+  binary:    { best: 'Ω(1)',                         avg: 'Θ(log <i>n</i>)',           worst: 'O(log <i>n</i>)' },
+  jump:      { best: 'Ω(1)',                         avg: 'Θ(&radic;<i>n</i>)',        worst: 'O(&radic;<i>n</i>)' }
+};
 
 // ---------- Memuat data ke array ----------
 const original = GAMES_RAW.map(r => ({
@@ -45,6 +55,21 @@ function startLiveTimer(el, label) {
     stopped = true;
     cancelAnimationFrame(rafId);
   };
+}
+
+function showComplexity(el, algo) {
+  const c = COMPLEXITY[algo];
+  if (!c) { el.textContent = ''; return; }
+  el.innerHTML =
+    '<span>Kompleksitas waktu:</span>' +
+    `<span class="c-tag"><b>Terbaik</b><span class="math">${c.best}</span></span>` +
+    `<span class="c-tag"><b>Rata-rata</b><span class="math">${c.avg}</span></span>` +
+    `<span class="c-tag"><b>Terburuk</b><span class="math">${c.worst}</span></span>`;
+}
+
+function complexityChip(algo) {
+  const c = COMPLEXITY[algo];
+  return c ? `<span class="chip">Kompleksitas: <span class="math">${c.avg}</span> · <span class="math">${c.worst}</span></span>` : '';
 }
 
 function showStatus() {
@@ -112,7 +137,7 @@ $('btnSort').onclick = async () => {
     sortedField = field; sortedAsc = asc;
     $('sortResult').innerHTML =
       `<span class="ok">${ALGO[algo]} selesai</span> — ${num(data.length)} data, kolom ${LABEL[field]} (${asc ? 'naik' : 'turun'})` +
-      `<div class="stats"><span class="chip">Waktu: ${ms(st.timeMs, 2)} ms</span><span class="chip">Perbandingan: ${num(st.comparisons)}</span><span class="chip">Pertukaran/pergeseran: ${num(st.swaps)}</span></div>`;
+      `<div class="stats"><span class="chip">Waktu: ${ms(st.timeMs, 2)} ms</span><span class="chip">Perbandingan: ${num(st.comparisons)}</span><span class="chip">Pertukaran/pergeseran: ${num(st.swaps)}</span>${complexityChip(algo)}</div>`;
     resetTitleAndPager();
     showStatus(); loadPage();
   } catch (e) {
@@ -172,7 +197,7 @@ $('btnSearch').onclick = async () => {
     let html = r.total > 0
       ? `<span class="ok">Ditemukan ${num(r.total)} data</span> dengan ${ALGO[algo]}`
       : `<span class="err">Tidak ditemukan</span> dengan ${ALGO[algo]}`;
-    html += `<div class="stats"><span class="chip">Waktu: ${ms(r.timeMs, 3)} ms</span><span class="chip">Perbandingan: ${num(r.comparisons)}</span></div>`;
+    html += `<div class="stats"><span class="chip">Waktu: ${ms(r.timeMs, 3)} ms</span><span class="chip">Perbandingan: ${num(r.comparisons)}</span>${complexityChip(algo)}</div>`;
     html += '<div class="btns"><button id="showAllRows">Kembali ke seluruh data</button></div>';
     $('searchResult').innerHTML = html;
   } catch (e) {
@@ -203,5 +228,10 @@ $('next').onclick = () => { page++; loadPage(); };
 $('last').onclick = () => { page = pages; loadPage(); };
 $('size').onchange = () => { page = 1; loadPage(); };
 
+$('sAlgo').onchange = () => showComplexity($('sComplexity'), $('sAlgo').value);
+$('qAlgo').onchange = () => showComplexity($('qComplexity'), $('qAlgo').value);
+
+showComplexity($('sComplexity'), $('sAlgo').value);
+showComplexity($('qComplexity'), $('qAlgo').value);
 showStatus();
 loadPage();

@@ -26,6 +26,10 @@ button:disabled{opacity:.55;cursor:wait}
 .dataset-tabs button span{font-size:.78rem;font-weight:400;opacity:.85}
 .result{margin-top:16px;font-size:.9rem;font-variant-numeric:tabular-nums}
 .result .err{color:var(--err)}.result .ok{color:var(--ok)}
+.complexity{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px;font-size:.8rem;color:var(--muted)}
+.complexity .c-tag{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:3px 8px;color:var(--text)}
+.complexity .c-tag b{font-weight:600;color:var(--muted);margin-right:4px}
+.math{font-family:Georgia,"Times New Roman",serif;white-space:nowrap}
 .stats{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
 .chip{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:5px 10px;font-size:.82rem;font-variant-numeric:tabular-nums}
 .tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:8px}
