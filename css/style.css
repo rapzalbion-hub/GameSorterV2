@@ -24,7 +24,7 @@ button:disabled{opacity:.55;cursor:wait}
 .dataset-tabs button{min-width:140px;display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left}
 .dataset-tabs button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-t)}
 .dataset-tabs button span{font-size:.78rem;font-weight:400;opacity:.85}
-.result{margin-top:16px;font-size:.9rem}
+.result{margin-top:16px;font-size:.9rem;font-variant-numeric:tabular-nums}
 .result .err{color:var(--err)}.result .ok{color:var(--ok)}
 .stats{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
 .chip{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:5px 10px;font-size:.82rem;font-variant-numeric:tabular-nums}

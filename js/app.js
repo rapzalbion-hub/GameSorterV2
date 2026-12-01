@@ -13,6 +13,7 @@ let data = original.slice(); // array yang sedang dipakai (bisa terurut)
 let sortedField = null;      // kolom tempat array terurut (null = belum terurut)
 let sortedAsc = true;
 let page = 1, pages = 1, searchItems = null, activeDataset = 10000;
+let busy = false;
 
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const num = n => Number(n).toLocaleString('id-ID');
@@ -20,6 +21,27 @@ const ms = (n, d) => n.toFixed(d).replace('.', ',');
 const nextFrame = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 0))); // beri browser waktu menggambar
 
 class BadRequest extends Error {}
+
+function setBusy(state) {
+  busy = state;
+  [$('btnSort'), $('btnReset'), $('btnSearch'), $('btnSample'), ...$('datasetTabs').querySelectorAll('button')]
+    .forEach(b => b.disabled = state);
+}
+
+function startLiveTimer(el, label) {
+  const t0 = performance.now();
+  let rafId = 0, stopped = false;
+  const render = () => {
+    if (stopped) return;
+    el.textContent = `${label} ${ms((performance.now() - t0) / 1000, 2)} detik`;
+    rafId = requestAnimationFrame(render);
+  };
+  render();
+  return () => {
+    stopped = true;
+    cancelAnimationFrame(rafId);
+  };
+}
 
 function showStatus() {
   $('status').textContent = sortedField
@@ -57,6 +79,7 @@ function loadPage() {
 
 // ---------- Ukuran data ----------
 $('datasetTabs').onclick = e => {
+  if (busy) return;
   const button = e.target.closest('button[data-size]');
   if (!button || Number(button.dataset.size) === activeDataset) return;
   const size = Number(button.dataset.size);
@@ -72,26 +95,33 @@ $('datasetTabs').onclick = e => {
 
 // ---------- Sorting ----------
 $('btnSort').onclick = async () => {
-  const btns = [$('btnSort'), $('btnReset')];
-  btns.forEach(b => b.disabled = true);
-  $('sortResult').textContent = 'Memproses…';
+  if (busy) return;
+  setBusy(true);
+  const stopTimer = startLiveTimer($('sortResult'), 'Memproses…');
   await nextFrame();
   try {
     const algo = $('sAlgo').value, field = $('sField').value, asc = $('sOrder').value !== 'desc';
     const fn = { bubble: bubbleSort, selection: selectionSort, insertion: insertionSort }[algo];
     if (!fn) throw new BadRequest('Algoritma sorting tidak dikenal: ' + algo);
-    const st = fn(data, field, asc);
+    const st = await fn(data, field, asc);
+    stopTimer();
     sortedField = field; sortedAsc = asc;
     $('sortResult').innerHTML =
       `<span class="ok">${ALGO[algo]} selesai</span> — ${num(data.length)} data, kolom ${LABEL[field]} (${asc ? 'naik' : 'turun'})` +
       `<div class="stats"><span class="chip">Waktu: ${ms(st.timeMs, 2)} ms</span><span class="chip">Perbandingan: ${num(st.comparisons)}</span><span class="chip">Pertukaran/pergeseran: ${num(st.swaps)}</span></div>`;
     resetTitleAndPager();
     showStatus(); loadPage();
-  } catch (e) { $('sortResult').innerHTML = `<span class="err">${esc(e.message)}</span>`; }
-  btns.forEach(b => b.disabled = false);
+  } catch (e) {
+    stopTimer();
+    $('sortResult').innerHTML = `<span class="err">${esc(e.message)}</span>`;
+  } finally {
+    stopTimer();
+    setBusy(false);
+  }
 };
 
 $('btnReset').onclick = () => {
+  if (busy) return;
   data = original.slice(0, data.length);
   sortedField = null; sortedAsc = true;
   showStatus();
@@ -101,7 +131,9 @@ $('btnReset').onclick = () => {
 
 // ---------- Pencarian ----------
 $('btnSearch').onclick = async () => {
+  if (busy) return;
   const algo = $('qAlgo').value, field = $('qField').value, raw = $('qText').value.trim();
+  let stopTimer = null;
   try {
     if (!raw) throw new BadRequest('Kata kunci pencarian tidak boleh kosong.');
     let qNum = 0;
@@ -109,18 +141,21 @@ $('btnSearch').onclick = async () => {
       if (!/^-?\d+$/.test(raw)) throw new BadRequest('Kolom ini berisi angka, jadi kata kunci harus angka.');
       qNum = parseInt(raw, 10);
     }
+    if (algo === 'binary' && field !== sortedField) {
+      throw new BadRequest('Binary Search butuh data yang sudah terurut pada kolom yang sama. ' +
+        'Urutkan dulu berdasarkan kolom ini memakai salah satu algoritma sorting.');
+    }
+    if (algo !== 'linear' && algo !== 'binary') {
+      throw new BadRequest('Algoritma pencarian tidak dikenal: ' + algo);
+    }
     const q = raw.toLowerCase();
-    $('searchResult').textContent = 'Mencari…';
+    setBusy(true);
+    stopTimer = startLiveTimer($('searchResult'), 'Mencari…');
     await nextFrame();
-    let r;
-    if (algo === 'linear') r = linearSearch(data, field, q, qNum);
-    else if (algo === 'binary') {
-      if (field !== sortedField) {
-        throw new BadRequest('Binary Search butuh data yang sudah terurut pada kolom yang sama. ' +
-          'Urutkan dulu berdasarkan kolom ini memakai salah satu algoritma sorting.');
-      }
-      r = binarySearch(data, field, q, qNum, sortedAsc);
-    } else throw new BadRequest('Algoritma pencarian tidak dikenal: ' + algo);
+    const r = algo === 'linear'
+      ? await linearSearch(data, field, q, qNum)
+      : await binarySearch(data, field, q, qNum, sortedAsc);
+    stopTimer();
 
     searchItems = r.indexes.map(i => ({ pos: i + 1, g: data[i] }));
     $('tableTitle').textContent = 'Hasil pencarian';
@@ -133,15 +168,22 @@ $('btnSearch').onclick = async () => {
     html += `<div class="stats"><span class="chip">Waktu: ${ms(r.timeMs, 3)} ms</span><span class="chip">Perbandingan: ${num(r.comparisons)}</span></div>`;
     html += '<div class="btns"><button id="showAllRows">Kembali ke seluruh data</button></div>';
     $('searchResult').innerHTML = html;
-  } catch (e) { $('searchResult').innerHTML = `<span class="err">${esc(e.message)}</span>`; }
+  } catch (e) {
+    if (stopTimer) stopTimer();
+    $('searchResult').innerHTML = `<span class="err">${esc(e.message)}</span>`;
+  } finally {
+    if (stopTimer) stopTimer();
+    setBusy(false);
+  }
 };
 
 $('searchResult').onclick = e => {
-  if (e.target.id !== 'showAllRows') return;
+  if (busy || e.target.id !== 'showAllRows') return;
   resetTitleAndPager(); loadPage();
 };
 
 $('btnSample').onclick = () => {
+  if (busy) return;
   const g = data[Math.floor(Math.random() * data.length)];
   $('qText').value = String(g[$('qField').value]);
 };

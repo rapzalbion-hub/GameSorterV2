@@ -5,6 +5,8 @@
  */
 
 const FIELDS = ['name', 'genre', 'platform', 'year', 'no'];
+const YIELD_EVERY_MS = 33; // jeda berkala agar timer real-time di browser tetap ter-render
+const yieldToBrowser = () => new Promise(r => setTimeout(r, 0));
 
 /** Membandingkan dua game berdasarkan kolom (huruf besar/kecil diabaikan). */
 function compareGames(x, y, field) {
@@ -20,10 +22,10 @@ function compareToKey(g, field, q, qNum) {
 }
 
 /** Bubble Sort: bandingkan tetangga, tukar bila salah urutan. O(n^2). */
-function bubbleSort(a, field, asc) {
+async function bubbleSort(a, field, asc) {
   const s = { comparisons: 0, swaps: 0, timeMs: 0 };
   const dir = asc ? 1 : -1;
-  const t0 = performance.now();
+  let sliceStart = performance.now();
   const n = a.length;
   for (let i = 0; i < n - 1; i++) {
     let swapped = false;
@@ -36,16 +38,21 @@ function bubbleSort(a, field, asc) {
       }
     }
     if (!swapped) break; // sudah terurut, berhenti lebih awal
+    if (performance.now() - sliceStart >= YIELD_EVERY_MS) {
+      s.timeMs += performance.now() - sliceStart;
+      await yieldToBrowser();
+      sliceStart = performance.now();
+    }
   }
-  s.timeMs = performance.now() - t0;
+  s.timeMs += performance.now() - sliceStart;
   return s;
 }
 
 /** Selection Sort: pilih elemen terkecil, taruh di posisi depan. O(n^2). */
-function selectionSort(a, field, asc) {
+async function selectionSort(a, field, asc) {
   const s = { comparisons: 0, swaps: 0, timeMs: 0 };
   const dir = asc ? 1 : -1;
-  const t0 = performance.now();
+  let sliceStart = performance.now();
   const n = a.length;
   for (let i = 0; i < n - 1; i++) {
     let min = i;
@@ -57,16 +64,21 @@ function selectionSort(a, field, asc) {
       const tmp = a[i]; a[i] = a[min]; a[min] = tmp;
       s.swaps++;
     }
+    if (performance.now() - sliceStart >= YIELD_EVERY_MS) {
+      s.timeMs += performance.now() - sliceStart;
+      await yieldToBrowser();
+      sliceStart = performance.now();
+    }
   }
-  s.timeMs = performance.now() - t0;
+  s.timeMs += performance.now() - sliceStart;
   return s;
 }
 
 /** Insertion Sort: sisipkan tiap elemen ke bagian kiri yang sudah terurut. O(n^2). */
-function insertionSort(a, field, asc) {
+async function insertionSort(a, field, asc) {
   const s = { comparisons: 0, swaps: 0, timeMs: 0 };
   const dir = asc ? 1 : -1;
-  const t0 = performance.now();
+  let sliceStart = performance.now();
   const n = a.length;
   for (let i = 1; i < n; i++) {
     const key = a[i];
@@ -80,23 +92,33 @@ function insertionSort(a, field, asc) {
       } else break;
     }
     a[j + 1] = key;
+    if (performance.now() - sliceStart >= YIELD_EVERY_MS) {
+      s.timeMs += performance.now() - sliceStart;
+      await yieldToBrowser();
+      sliceStart = performance.now();
+    }
   }
-  s.timeMs = performance.now() - t0;
+  s.timeMs += performance.now() - sliceStart;
   return s;
 }
 
 /** Linear Search: periksa elemen satu per satu dari awal sampai akhir. O(n). */
-function linearSearch(a, field, q, qNum) {
+async function linearSearch(a, field, q, qNum) {
   const r = { indexes: [], total: 0, comparisons: 0, timeMs: 0 };
-  const t0 = performance.now();
+  let sliceStart = performance.now();
   for (let i = 0; i < a.length; i++) {
     r.comparisons++;
     if (compareToKey(a[i], field, q, qNum) === 0) {
       r.total++;
       r.indexes.push(i);
     }
+    if ((i & 4095) === 4095 && performance.now() - sliceStart >= YIELD_EVERY_MS) {
+      r.timeMs += performance.now() - sliceStart;
+      await yieldToBrowser();
+      sliceStart = performance.now();
+    }
   }
-  r.timeMs = performance.now() - t0;
+  r.timeMs += performance.now() - sliceStart;
   return r;
 }
 
@@ -104,9 +126,9 @@ function linearSearch(a, field, q, qNum) {
  * Binary Search: array HARUS sudah terurut pada kolom yang sama.
  * Cari kemunculan pertama (lower bound), lalu baca data kembar di sebelahnya. O(log n).
  */
-function binarySearch(a, field, q, qNum, asc) {
+async function binarySearch(a, field, q, qNum, asc) {
   const r = { indexes: [], total: 0, comparisons: 0, timeMs: 0 };
-  const t0 = performance.now();
+  let sliceStart = performance.now();
   let lo = 0, hi = a.length - 1, first = -1;
   while (lo <= hi) {
     const mid = (lo + hi) >>> 1;
@@ -123,8 +145,13 @@ function binarySearch(a, field, q, qNum, asc) {
       if (compareToKey(a[i], field, q, qNum) !== 0) break;
       r.total++;
       r.indexes.push(i);
+      if ((i & 4095) === 4095 && performance.now() - sliceStart >= YIELD_EVERY_MS) {
+        r.timeMs += performance.now() - sliceStart;
+        await yieldToBrowser();
+        sliceStart = performance.now();
+      }
     }
   }
-  r.timeMs = performance.now() - t0;
+  r.timeMs += performance.now() - sliceStart;
   return r;
 }
