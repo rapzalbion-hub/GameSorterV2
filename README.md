@@ -7,7 +7,7 @@ cukup buka `index.html` di browser (klik dua kali).
     index.html          halaman utama
     css/style.css       tampilan
     js/data.js          10.000 data game (hasil konversi dari games.csv) dimuat ke array
-    js/algorithms.js    Bubble, Selection, Insertion Sort + Linear & Binary Search (manual)
+    js/algorithms.js    Bubble, Selection, Insertion, Merge, Quick Sort + Linear, Binary & Jump Search (manual)
     js/app.js           logika aplikasi (pengganti GameApp.java) + tampilan tabel
     games.csv           data asli (cadangan, tidak dipakai langsung oleh halaman)
 

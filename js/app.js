@@ -1,7 +1,11 @@
 /* Logika aplikasi (pengganti GameApp.java): state array + tampilan. Semua berjalan di browser. */
 const $ = id => document.getElementById(id);
 const LABEL = { name: 'Nama Game', genre: 'Genre', platform: 'Platform', year: 'Tahun Rilis', no: 'No' };
-const ALGO = { bubble: 'Bubble Sort', selection: 'Selection Sort', insertion: 'Insertion Sort', linear: 'Linear Search', binary: 'Binary Search' };
+const ALGO = {
+  bubble: 'Bubble Sort', selection: 'Selection Sort', insertion: 'Insertion Sort',
+  merge: 'Merge Sort', quick: 'Quick Sort',
+  linear: 'Linear Search', binary: 'Binary Search', jump: 'Jump Search'
+};
 
 // ---------- Memuat data ke array ----------
 const original = GAMES_RAW.map(r => ({
@@ -101,7 +105,7 @@ $('btnSort').onclick = async () => {
   await nextFrame();
   try {
     const algo = $('sAlgo').value, field = $('sField').value, asc = $('sOrder').value !== 'desc';
-    const fn = { bubble: bubbleSort, selection: selectionSort, insertion: insertionSort }[algo];
+    const fn = { bubble: bubbleSort, selection: selectionSort, insertion: insertionSort, merge: mergeSort, quick: quickSort }[algo];
     if (!fn) throw new BadRequest('Algoritma sorting tidak dikenal: ' + algo);
     const st = await fn(data, field, asc);
     stopTimer();
@@ -141,20 +145,23 @@ $('btnSearch').onclick = async () => {
       if (!/^-?\d+$/.test(raw)) throw new BadRequest('Kolom ini berisi angka, jadi kata kunci harus angka.');
       qNum = parseInt(raw, 10);
     }
-    if (algo === 'binary' && field !== sortedField) {
-      throw new BadRequest('Binary Search butuh data yang sudah terurut pada kolom yang sama. ' +
+    if ((algo === 'binary' || algo === 'jump') && field !== sortedField) {
+      throw new BadRequest(`${ALGO[algo]} butuh data yang sudah terurut pada kolom yang sama. ` +
         'Urutkan dulu berdasarkan kolom ini memakai salah satu algoritma sorting.');
     }
-    if (algo !== 'linear' && algo !== 'binary') {
+    const q = raw.toLowerCase();
+    const searchFn = {
+      linear: () => linearSearch(data, field, q, qNum),
+      binary: () => binarySearch(data, field, q, qNum, sortedAsc),
+      jump: () => jumpSearch(data, field, q, qNum, sortedAsc)
+    }[algo];
+    if (!searchFn) {
       throw new BadRequest('Algoritma pencarian tidak dikenal: ' + algo);
     }
-    const q = raw.toLowerCase();
     setBusy(true);
     stopTimer = startLiveTimer($('searchResult'), 'Mencari…');
     await nextFrame();
-    const r = algo === 'linear'
-      ? await linearSearch(data, field, q, qNum)
-      : await binarySearch(data, field, q, qNum, sortedAsc);
+    const r = await searchFn();
     stopTimer();
 
     searchItems = r.indexes.map(i => ({ pos: i + 1, g: data[i] }));
